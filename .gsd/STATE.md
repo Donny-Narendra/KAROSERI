@@ -4,6 +4,10 @@
 - **Milestone**: Core Business Recommendations Hardening — Enterprise Production Readiness
 
 ## Last Session Summary
+- **Codebase Mapping (`/map`)**: Codebase mapping complete ([`ARCHITECTURE.md`](file:///c:/KAROSERI/.gsd/ARCHITECTURE.md), [`STACK.md`](file:///c:/KAROSERI/.gsd/STACK.md)).
+  * 5 component groups identified (155 production files, 93 Vitest test files).
+  * 35 dependencies analyzed (16 production, 19 development).
+  * 10 technical debt items found (permissive RLS on initial balances/cash ledger, 11 re-export shims, duplicated Cloudinary uploaders, unused deps, 15 root scratch/migration scripts).
 - **Sprint 104**: Add Barcode Column to Inventory Management Table in Warehouse Dashboard
   * Added `BARCODE` column to inventory table in [`InventoryManager.tsx`](file:///c:/KAROSERI/src/components/InventoryManager.tsx).
   * Formatted barcode values in monospace badges with fallback `-`.
