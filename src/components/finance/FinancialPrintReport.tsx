@@ -1,5 +1,6 @@
-import React from 'react';
-import { Printer, X, Download, FileText, CheckCircle2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Printer, X, Download, FileText, CheckCircle2, Loader2 } from 'lucide-react';
+import html2pdf from 'html2pdf.js';
 import type {
   SpkJobProfitability,
   WbsCostVariance,
@@ -10,6 +11,7 @@ import type {
 } from '../../types/financialReports';
 import { exportFullFinancialWorkbook, exportToExcel } from '../../utils/exportFinancialReports';
 import { formatTahapanBadge } from '../../utils/wbsSort';
+import { createStyleProxy } from '../../utils/pdfExportUtils';
 
 interface FinancialPrintReportProps {
   isOpen: boolean;
@@ -53,6 +55,9 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
   endDate,
   currentUser,
 }) => {
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const printAreaRef = useRef<HTMLDivElement>(null);
+
   if (!isOpen) return null;
 
   const printTimestamp = new Date().toLocaleString('id-ID', {
@@ -70,6 +75,64 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isGeneratingPdf) return;
+    const element = printAreaRef.current || document.getElementById('printable-report-canvas');
+    if (!element) {
+      console.error('Target elemen laporan keuangan tidak ditemukan di DOM');
+      return;
+    }
+
+    const origWindowGetComputedStyle = typeof window !== 'undefined' ? window.getComputedStyle : null;
+
+    try {
+      setIsGeneratingPdf(true);
+
+      if (origWindowGetComputedStyle && typeof window !== 'undefined') {
+        window.getComputedStyle = createStyleProxy(origWindowGetComputedStyle.bind(window));
+      }
+
+      const opt = {
+        margin: [8, 8, 8, 8] as [number, number, number, number],
+        filename: getPdfFilename(activeTab),
+        image: { type: 'jpeg' as const, quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          letterRendering: true,
+          backgroundColor: '#ffffff',
+          onclone: (clonedDoc: Document) => {
+            const win = clonedDoc.defaultView;
+            if (win) {
+              win.getComputedStyle = createStyleProxy(win.getComputedStyle.bind(win));
+            }
+            const clonedEl = clonedDoc.getElementById('printable-report-canvas');
+            if (clonedEl) {
+              clonedEl.style.boxShadow = 'none';
+            }
+          },
+        },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' as const },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+      };
+
+      const html2pdfWorker = ((html2pdf as any).default || html2pdf) as typeof html2pdf;
+      await html2pdfWorker().set(opt).from(element).save();
+    } catch (err) {
+      console.error('Gagal mengunduh dokumen laporan keuangan via html2pdf:', err);
+      window.print();
+    } finally {
+      if (origWindowGetComputedStyle && typeof window !== 'undefined') {
+        window.getComputedStyle = origWindowGetComputedStyle;
+      }
+      if (typeof document !== 'undefined') {
+        document.querySelectorAll('.html2pdf__overlay').forEach((el) => el.remove());
+      }
+      setIsGeneratingPdf(false);
+    }
   };
 
   const handleDownloadExcel = () => {
@@ -140,12 +203,26 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
             </button>
 
             <button
+              onClick={handleDownloadPdf}
+              disabled={isGeneratingPdf}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold shadow-md transition"
+              title="Unduh langsung sebagai file PDF"
+            >
+              {isGeneratingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>{isGeneratingPdf ? 'Menyiapkan PDF...' : 'Simpan PDF'}</span>
+            </button>
+
+            <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-md transition"
-              title="Kirim ke Printer / Simpan sebagai PDF"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shadow-md transition"
+              title="Cetak langsung ke printer fisik"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Cetak / Simpan PDF</span>
+              <span>Cetak</span>
             </button>
 
             <button
@@ -159,7 +236,7 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
         </div>
 
         {/* Printable Paper Canvas */}
-        <div id="printable-report-canvas" className="p-8 sm:p-12 space-y-6 text-black bg-white print:p-6 print:m-0">
+        <div id="printable-report-canvas" ref={printAreaRef} className="p-8 sm:p-12 space-y-6 text-black bg-white print:p-6 print:m-0">
           
           {/* 1. Official Corporate Letterhead */}
           <div className="border-b-2 border-black pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -635,4 +712,23 @@ function getDocumentTitle(tab: string): string {
     case 'corporate_pnl': return 'LAPORAN LABA RUGI KOMPREHENSIF PERUSAHAAN (CORPORATE P&L)';
     default: return 'LAPORAN KONSOLIDASI EVALUASI FINANSIAL & OPERASIONAL BENGKEL';
   }
+}
+
+function getPdfFilename(tab: string): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const dateStr = `${yyyy}-${mm}-${dd}`;
+
+  const reportSlugMap: Record<string, string> = {
+    profitability: 'Laporan_Laba_Rugi_SPK',
+    variance: 'Laporan_Varian_Anggaran_Tahapan',
+    inventory: 'Laporan_Valuasi_Persediaan_Gudang',
+    receivables: 'Laporan_Piutang_Proyek',
+    corporate_pnl: 'Laporan_Laba_Rugi_Perusahaan',
+    all: 'Laporan_Keuangan_Komprehensif',
+  };
+  const slug = reportSlugMap[tab] || 'Laporan_Keuangan_Komprehensif';
+  return `${slug}_RobelKaroseri_${dateStr}.pdf`;
 }
