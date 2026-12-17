@@ -176,7 +176,7 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
                 INDUSTRIAL VEHICLE MODIFICATION & SPECIAL BODY FABRICATION
               </p>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Workshop & Plant: Kawasan Industri Karoseri Terpadu, Sidoarjo - Jawa Timur • Telp: (031) 8900-KRS
+                Workshop & Plant: Kawasan Industri Karoseri Terpadu, Jl. Pucangan Ngrambe, Ngawi
               </p>
             </div>
 
@@ -585,7 +585,7 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
                   <p className="text-[11px] text-slate-500">Bagian Kasir / Keuangan Bengkel</p>
                 </div>
                 <div>
-                  <p className="font-bold underline text-slate-900">{currentUser?.name || '___________________________'}</p>
+                  <p className="font-bold underline text-slate-900">Agus Wahyono</p>
                   <p className="text-[10px] text-slate-500">Finance & Billing Administrator</p>
                   <p className="text-[10px] text-slate-400 font-mono mt-1">Tanggal: ___ / ___ / 2026</p>
                 </div>
@@ -597,7 +597,7 @@ export const FinancialPrintReport: React.FC<FinancialPrintReportProps> = ({
                   <p className="text-[11px] text-slate-500">Pemilik Bengkel (Owner / Direktur)</p>
                 </div>
                 <div>
-                  <p className="font-bold underline text-slate-900">Donny Narendra, S.T.</p>
+                  <p className="font-bold underline text-slate-900">Mahfud Sayfudin</p>
                   <p className="text-[10px] text-slate-500">Managing Director / Owner RobelKaroseri</p>
                   <p className="text-[10px] text-slate-400 font-mono mt-1">Tanggal: ___ / ___ / 2026</p>
                 </div>
