@@ -406,10 +406,11 @@ export const OpexLoggingModal: React.FC<OpexLoggingModalProps> = ({
                     type="number"
                     placeholder="0"
                     min="1"
-                    step="1000"
+                    step="1"
                     value={amountStr}
                     onChange={e => setAmountStr(e.target.value)}
-                    className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-border bg-surface text-text font-mono focus:ring-1 focus:ring-primary focus:outline-hidden"
+                    onWheel={(e) => e.currentTarget.blur()}
+                    className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-border bg-surface text-text font-mono focus:ring-1 focus:ring-primary focus:outline-hidden [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     required
                   />
                 </div>
