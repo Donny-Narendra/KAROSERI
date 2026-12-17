@@ -73,34 +73,18 @@ export const OpexLoggingModal: React.FC<OpexLoggingModalProps> = ({
     }
   }, [currentMonth, defaultMonth]);
 
-  // 1. Fetching Kategori Dinamis dari expense_categories
+  // 1. Fetching Kategori Dinamis dari expense_categories (single source of truth)
   const loadCategories = useCallback(async (preferredCatId?: string) => {
     try {
-      const { data: dbCategories, error: fetchErr } = await supabase
-        .from('expense_categories')
-        .select('id, name')
-        .eq('is_active', true)
-        .order('name', { ascending: true });
-
-      let cats: ExpenseCategory[] = (dbCategories || []) as ExpenseCategory[];
-
-      // Fallback jika database view/service fallback diperlukan
-      if (fetchErr || cats.length === 0) {
-        cats = await operatingExpenseService.getCategories(false);
-      }
-
+      const cats = await operatingExpenseService.getCategories(false);
       setCategories(cats);
 
       if (cats.length > 0) {
         setCategoryId(prev => {
           const targetId = preferredCatId || prev;
-          if (!targetId || !cats.some(c => c.id === targetId)) {
-            setCategoryName(cats[0].name);
-            return cats[0].id;
-          }
-          const current = cats.find(c => c.id === targetId);
-          if (current) setCategoryName(current.name);
-          return targetId;
+          const matched = cats.find(c => c.id === targetId) || cats[0];
+          setCategoryName(matched.name);
+          return matched.id;
         });
       } else {
         setCategoryId('');
@@ -108,6 +92,7 @@ export const OpexLoggingModal: React.FC<OpexLoggingModalProps> = ({
       }
     } catch (err: any) {
       console.error('Failed to load expense categories:', err);
+      setError(err.message || 'Gagal memuat daftar kategori beban.');
     }
   }, []);
 
@@ -170,13 +155,19 @@ export const OpexLoggingModal: React.FC<OpexLoggingModalProps> = ({
       return;
     }
 
+    const selectedCategory = categories.find((c) => c.id === categoryId);
+    if (!selectedCategory) {
+      setError('Silakan pilih kategori beban yang valid terlebih dahulu.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       await operatingExpenseService.createExpense({
         expense_date: expenseDate,
         effective_month: selectedMonth,
-        category_id: categoryId || null,
-        category_name: categoryName || 'Lain-lain',
+        category_id: selectedCategory.id,
+        category_name: selectedCategory.name,
         description: description.trim(),
         amount: parsedAmount,
         payment_method: paymentMethod,

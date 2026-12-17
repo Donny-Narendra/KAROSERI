@@ -8,13 +8,14 @@ import type {
   UpdateExpenseCategoryPayload
 } from '../types/operatingExpenses';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const operatingExpenseService = {
   /**
-   * Mengambil master kategori beban operasional berkala (tabel expense_categories dengan fallback ke operating_expense_categories)
-   * Jika includeInactive = false (default), hanya menampilkan kategori aktif (is_active !== false)
+   * Mengambil master kategori beban operasional berkala dari tabel expense_categories
+   * Jika includeInactive = false (default), hanya menampilkan kategori aktif (is_active = true)
    */
   async getCategories(includeInactive = false): Promise<ExpenseCategory[]> {
-    // 1. Coba ambil dari master expense_categories
     let query = supabase
       .from('expense_categories')
       .select('*')
@@ -26,29 +27,12 @@ export const operatingExpenseService = {
 
     const { data, error } = await query;
 
-    if (!error && data && data.length > 0) {
-      return data as ExpenseCategory[];
-    }
-
-    // 2. Fallback ke operating_expense_categories jika tabel expense_categories belum ada / kosong
     if (error) {
-      console.warn('Fallback to operating_expense_categories due to:', error.message);
+      console.error('Error fetching expense categories:', error);
+      throw new Error(`Gagal mengambil master kategori beban: ${error.message}`);
     }
 
-    const { data: fallbackData, error: fallbackError } = await supabase
-      .from('operating_expense_categories')
-      .select('*')
-      .order('name', { ascending: true });
-
-    if (fallbackError && error) {
-      console.error('Error fetching expense categories from both tables:', fallbackError);
-      throw new Error(`Gagal mengambil master kategori beban: ${error.message || fallbackError.message}`);
-    }
-
-    return (fallbackData || []).map((cat: any) => ({
-      ...cat,
-      is_active: true,
-    })) as ExpenseCategory[];
+    return (data || []) as ExpenseCategory[];
   },
 
   /**
@@ -162,13 +146,19 @@ export const operatingExpenseService = {
       ? `${payload.effective_month}-01` 
       : payload.effective_month.slice(0, 10);
 
+    const rawCategoryId = typeof payload.category_id === 'string' ? payload.category_id.trim() : '';
+    const sanitizedCategoryId = rawCategoryId.length > 0 ? rawCategoryId : null;
+    if (sanitizedCategoryId && !UUID_REGEX.test(sanitizedCategoryId)) {
+      throw new Error('ID kategori beban tidak valid. Silakan pilih kategori yang tersedia.');
+    }
+
     const { data, error } = await supabase
       .from('operating_expenses')
       .insert({
         expense_date: payload.expense_date,
         effective_month: effectiveMonth,
-        category_id: payload.category_id || null,
-        category_name: payload.category_name,
+        category_id: sanitizedCategoryId,
+        category_name: payload.category_name.trim(),
         description: payload.description,
         amount: payload.amount,
         payment_method: payload.payment_method || 'TRANSFER',
